@@ -61,16 +61,19 @@ export default function Login() {
       {spotifyAppCount > 1 && (
         <div className={s.advancedLinks}>
           <Text size="small" className={s.advancedTitle}>
-            Advanced — force a specific Spotify application
+            Multiple Spotify applications detected — pick the account to log
+            in with
           </Text>
-          {Array.from({ length: spotifyAppCount }, (_, appId) => (
-            <a
-              key={appId}
-              className={s.advancedLink}
-              href={getSpotifyLogUrl(appId)}>
-              Login with app #{appId + 1}
-            </a>
-          ))}
+          <div className={s.advancedButtons}>
+            {Array.from({ length: spotifyAppCount }, (_, appId) => (
+              <a
+                key={appId}
+                className={s.advancedLink}
+                href={getSpotifyLogUrl(appId)}>
+                Account {appId + 1}
+              </a>
+            ))}
+          </div>
         </div>
       )}
       <div>
