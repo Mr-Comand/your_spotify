@@ -1,7 +1,7 @@
 import { spotifyHttpClientFactory } from "../apis/queuedHttpClient.providers";
 import { QueuedHttpClient } from "../apis/queueHttpClient";
 import { generateRandomString } from "../crypto";
-import { credentials } from "./credentials";
+import { spotifyCredentials } from "./credentials";
 
 export interface Provider {
   getRedirect(): Promise<{ url: string; state: string }>;
@@ -88,9 +88,38 @@ export class Spotify implements Provider {
   }
 }
 
-export const spotifyProvider = new Spotify(
-  credentials.spotify.public,
-  credentials.spotify.secret,
-  credentials.spotify.scopes,
-  credentials.spotify.redirectUri,
+/**
+ * One Spotify provider instance per configured Spotify application.
+ * Multiple applications can be configured through SP_ACCOUNTS to dispatch
+ * users over several apps, since each Spotify application can only handle
+ * a limited number of users.
+ */
+export const spotifyProviders: Spotify[] = spotifyCredentials.map(
+  (credentials) =>
+    new Spotify(
+      credentials.public,
+      credentials.secret,
+      credentials.scopes,
+      credentials.redirectUri,
+    ),
 );
+
+/**
+ * Returns the provider matching a Spotify application id, falling back to
+ * the first one (users created before multi-app support have no appId).
+ */
+export const getSpotifyProvider = (appId?: number | null): Spotify => {
+  const provider = spotifyProviders[appId ?? 0];
+  if (provider) {
+    return provider;
+  }
+  // Should never happen: there is always at least one provider (either
+  // from SP_ACCOUNTS or the legacy SPOTIFY_PUBLIC / SPOTIFY_SECRET pair).
+  const fallback = spotifyProviders[0];
+  if (!fallback) {
+    throw new Error("No Spotify application configured");
+  }
+  return fallback;
+};
+
+export const spotifyProviderCount = spotifyProviders.length;

@@ -89,6 +89,7 @@ You can follow the instructions [here](https://github.com/Yooooomi/your_spotify/
 | API_ENDPOINT          | REQUIRED | The endpoint of your server |
 | SPOTIFY_PUBLIC        | REQUIRED | The public key of your Spotify application (cf [Creating the Spotify Application](#creating-the-spotify-application)) |
 | SPOTIFY_SECRET        | REQUIRED | The secret key of your Spotify application (cf [Creating the Spotify Application](#creating-the-spotify-application)) |
+| SP_ACCOUNTS           | _not defined_ | Comma-separated list of additional Spotify applications, used to dispatch users over several apps when a single application cannot handle all your users (cf [Multiple Spotify applications](#multiple-spotify-applications)). Format: `public1:secret1,public2:secret2,...`. When defined, it replaces `SPOTIFY_PUBLIC`/`SPOTIFY_SECRET` |
 | TIMEZONE              | Europe/Paris | The timezone of your stats, only affects read requests since data is saved with UTC time |
 | MONGO_ENDPOINT        | mongodb://mongo:27017/your_spotify | The endpoint of the Mongo database, where **mongo** is the name of your service in the compose file |
 | PROMETHEUS_USERNAME             | _not defined_ | Prometheus basic auth username (see [here](https://github.com/Yooooomi/your_spotify/tree/master/apps/server#prometheus)) |
@@ -127,6 +128,20 @@ To do so, you need to create a **Spotify application** [here](https://developer.
    1. Click the **User Management** button
    2. Enter the required information, a name and the email the user's Spotify account has been created with.
    3. (Optional) You can **Request extension** if you do not want to register the users by hand.
+
+# Multiple Spotify applications
+
+A single Spotify application can only handle a limited number of users. If you have more users than a single application supports, you can declare several Spotify applications (each with their own **public** and **secret** keys and the same redirect URI) through the `SP_ACCOUNTS` environment variable of the **server**:
+
+```
+SP_ACCOUNTS: public1:secret1,public2:secret2,public3:secret3
+```
+
+When `SP_ACCOUNTS` is defined, it replaces `SPOTIFY_PUBLIC` / `SPOTIFY_SECRET`.
+
+When a user logs in, **YourSpotify** automatically dispatches them on the least used application. You can also force a specific application by navigating to `/oauth/spotify/<applicationIndex>` (0-indexed), e.g. `/oauth/spotify/1` for the second application.
+
+All the applications must have the same redirect URI registered in their Spotify dashboard: `<your server endpoint>/oauth/spotify/callback`.
 
 # Importing past history
 

@@ -18,7 +18,10 @@ import {
   withGlobalPreferences,
   withHttpClient,
 } from "../tools/middleware";
-import { spotifyProvider } from "../tools/oauth/Provider";
+import {
+  getSpotifyProvider,
+  spotifyProviderCount,
+} from "../tools/oauth/Provider";
 import { GlobalPreferencesRequest, SpotifyRequest } from "../tools/types";
 
 export const router = Router();
@@ -36,37 +39,35 @@ function storeTokenInCookie(
 }
 
 const OAUTH_COOKIE_NAME = "oauth";
-const spotifyCallbackOAuthCookie = z.object({ state: z.string() });
+const spotifyCallbackOAuthCookie = z.object({
+  state: z.string(),
+  appId: z.number().optional(),
+});
 type OAuthCookie = z.infer<typeof spotifyCallbackOAuthCookie>;
 
-router.get("/spotify", async (req, res) => {
-  const isOffline = get("OFFLINE_DEV_ID");
-  if (isOffline) {
-    const privateData = await getPrivateData();
-    if (!privateData?.jwtPrivateKey) {
-      throw new Error("No private data found, cannot sign JWT");
-    }
-    const token = sign({ userId: isOffline }, privateData.jwtPrivateKey, {
-      expiresIn: getWithDefault("COOKIE_VALIDITY_MS", "1h") as `${number}`,
-    });
-    storeTokenInCookie(req, res, token);
-    res.status(204).end();
-    return;
+/**
+ * Picks the least used Spotify application so that users are dispatched
+ * evenly over all the configured applications (each Spotify application
+ * can only handle a limited number of users).
+ */
+const getLeastUsedAppId = async () => {
+  if (spotifyProviderCount <= 1) {
+    return 0;
   }
-  const { url, state } = await spotifyProvider.getRedirect();
-  const oauthCookie: OAuthCookie = { state };
-
-  res.cookie(OAUTH_COOKIE_NAME, oauthCookie, {
-    sameSite: "lax",
-    httpOnly: true,
-    secure: req.secure,
-  });
-
-  res.redirect(url);
-});
+  const counts: number[] = await Promise.all(
+    Array.from({ length: spotifyProviderCount }, (_, appId) =>
+      getUserFromField("spotifyAppId", appId, false, false).then(
+        (user) => (user ? 1 : 0),
+      ),
+    ),
+  );
+  return counts.indexOf(Math.min(...counts));
+};
 
 const spotifyCallback = z.object({ code: z.string(), state: z.string() });
 
+// The callback route must be registered before /spotify/:appId so that
+// "callback" is not treated as an application id.
 router.get("/spotify/callback", withGlobalPreferences, async (req, res) => {
   const { query, globalPreferences } = req as GlobalPreferencesRequest;
   const { code, state } = validate(query, spotifyCallback);
@@ -80,6 +81,7 @@ router.get("/spotify/callback", withGlobalPreferences, async (req, res) => {
       throw new Error("State does not match");
     }
 
+    const spotifyProvider = getSpotifyProvider(cookie.appId);
     const infos = await spotifyProvider.exchangeCode(code, cookie.state);
 
     const client = spotifyProvider.getHttpClient(infos.accessToken);
@@ -96,9 +98,13 @@ router.get("/spotify/callback", withGlobalPreferences, async (req, res) => {
         spotifyMe.display_name,
         spotifyMe.id,
         nbUsers === 0,
+        cookie.appId ?? 0,
       );
+    } else {
+      // Keep track of the Spotify application the user belongs to so that
+      // token refreshes use the right credentials.
+      await storeInUser("_id", user._id, { spotifyAppId: cookie.appId ?? 0 });
     }
-    await storeInUser("_id", user._id, infos);
     const privateData = await getPrivateData();
     if (!privateData?.jwtPrivateKey) {
       throw new Error("No private data found, cannot sign JWT");
@@ -117,10 +123,41 @@ router.get("/spotify/callback", withGlobalPreferences, async (req, res) => {
   return res.redirect(get("CLIENT_ENDPOINT"));
 });
 
+const handleSpotifyLogin = async (req: Request, res: Response) => {
+  const isOffline = get("OFFLINE_DEV_ID");
+  if (isOffline) {
+    const privateData = await getPrivateData();
+    if (!privateData?.jwtPrivateKey) {
+      throw new Error("No private data found, cannot sign JWT");
+    }
+    const token = sign({ userId: isOffline }, privateData.jwtPrivateKey, {
+      expiresIn: getWithDefault("COOKIE_VALIDITY_MS", "1h") as `${number}`,
+    });
+    storeTokenInCookie(req, res, token);
+    res.status(204).end();
+    return;
+  }
+  const appId = await getLeastUsedAppId();
+  const spotifyProvider = getSpotifyProvider(appId);
+  const { url, state } = await spotifyProvider.getRedirect();
+  const oauthCookie: OAuthCookie = { state, appId };
+
+  res.cookie(OAUTH_COOKIE_NAME, oauthCookie, {
+    sameSite: "lax",
+    httpOnly: true,
+    secure: req.secure,
+  });
+
+  res.redirect(url);
+};
+
+// Login through the least used Spotify application.
+router.get("/spotify", handleSpotifyLogin);
+
+// Must be registered before /spotify/:appId so that "me" is not treated
+// as an application id.
 router.get("/spotify/me", logged, withHttpClient, async (req, res) => {
   const { client } = req as SpotifyRequest;
-
-  console.log("WYTFUDGZJDGHZAKJHDKJZHZDKJHAZJKDHZAJKDHJKAHZ");
 
   try {
     const me = await client.me();
@@ -129,4 +166,19 @@ router.get("/spotify/me", logged, withHttpClient, async (req, res) => {
     logger.error(e);
     res.status(500).send({ code: "SPOTIFY_ERROR" });
   }
+});
+
+// Login through a specific Spotify application (0-indexed), useful to
+// manually dispatch a user on a given application.
+router.get("/spotify/:appId", async (req, res) => {
+  const appIdParam = Number(req.params.appId);
+  if (
+    Number.isNaN(appIdParam) ||
+    appIdParam < 0 ||
+    appIdParam >= spotifyProviderCount
+  ) {
+    res.status(404).send({ code: "UNKNOWN_SPOTIFY_APPLICATION" });
+    return;
+  }
+  await handleSpotifyLogin(req, res);
 });

@@ -7,6 +7,10 @@ export interface User {
   username: string;
   admin: boolean;
   spotifyId: string | null;
+  // Id of the Spotify application (index in SP_ACCOUNTS / credentials list)
+  // the user's tokens belong to, used to refresh tokens with the right
+  // credentials when multiple Spotify applications are configured.
+  spotifyAppId: number | null;
   expiresIn: number;
   accessToken: string | null;
   refreshToken: string | null;
@@ -32,6 +36,7 @@ export const UserSchema = new Schema<User>(
     username: { type: String, required: true },
     admin: { type: Boolean, default: false },
     spotifyId: { type: String, required: true, unique: true, index: true },
+    spotifyAppId: { type: Number, default: null },
     expiresIn: { type: Number, default: 0 },
     accessToken: { type: String, default: null },
     refreshToken: { type: String, default: null },

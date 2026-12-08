@@ -13,6 +13,10 @@ services:
       CLIENT_ENDPOINT: http://127.0.0.1:3000
       SPOTIFY_PUBLIC: __your_spotify_client_id__
       SPOTIFY_SECRET: __your_spotify_secret__
+      # Optional: declare several Spotify applications (comma separated
+      # "public:secret" pairs) to dispatch users over multiple apps.
+      # Replaces SPOTIFY_PUBLIC / SPOTIFY_SECRET when defined.
+      # SP_ACCOUNTS: __client_id_1__:__client_secret_1__,__client_id_2__:__client_secret_2__
 
   mongo:
     container_name: mongo

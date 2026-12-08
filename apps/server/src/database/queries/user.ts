@@ -38,11 +38,13 @@ export const createUser = (
   username: string,
   spotifyId: string,
   admin: boolean,
+  spotifyAppId: number | null = null,
 ) =>
   UserModel.create({
     username,
     admin,
     spotifyId,
+    spotifyAppId,
     accessToken: "",
     refreshToken: "",
     expiresIn: 0,

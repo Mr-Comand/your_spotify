@@ -6,7 +6,7 @@ import { SpotifyArtist } from "../../database/schemas/artist";
 import { SpotifyTrack } from "../../database/schemas/track";
 import { logger } from "../logger";
 import { chunk } from "../misc";
-import { spotifyProvider } from "../oauth/Provider";
+import { getSpotifyProvider } from "../oauth/Provider";
 import { HttpError } from "./queueHttpClient";
 
 export interface SpotifyMe {
@@ -42,6 +42,9 @@ export class SpotifyAPI {
       if (!token) {
         throw new Error("User has no refresh token");
       }
+      // Tokens are refreshed with the credentials of the Spotify
+      // application the user originally logged in with (multi-app support).
+      const spotifyProvider = getSpotifyProvider(user.spotifyAppId);
       const infos = await spotifyProvider.refresh(token);
 
       await storeInUser("_id", user._id, infos);
@@ -49,7 +52,7 @@ export class SpotifyAPI {
       access = infos.accessToken;
     }
     if (access) {
-      return spotifyProvider.getHttpClient(access);
+      return getSpotifyProvider(user.spotifyAppId).getHttpClient(access);
     } else {
       throw new Error("Could not get any access token");
     }
