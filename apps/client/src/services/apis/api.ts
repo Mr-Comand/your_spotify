@@ -143,6 +143,7 @@ export const api = {
 
   version: () => get<{ update: boolean; version: string }>("/version"),
   spotify: () => get("/oauth/spotify"),
+  spotifyApps: () => get<{ count: number }>("/oauth/spotify-apps"),
   logout: () => axios.post("/logout"),
 
   me: () => get<{ status: true; user: User } | { status: false }>("/me"),

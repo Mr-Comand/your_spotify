@@ -123,7 +123,10 @@ router.get("/spotify/callback", withGlobalPreferences, async (req, res) => {
   return res.redirect(get("CLIENT_ENDPOINT"));
 });
 
-const handleSpotifyLogin = async (req: Request, res: Response) => {
+const handleSpotifyLogin = (appId?: number) => async (
+  req: Request,
+  res: Response,
+) => {
   const isOffline = get("OFFLINE_DEV_ID");
   if (isOffline) {
     const privateData = await getPrivateData();
@@ -137,10 +140,10 @@ const handleSpotifyLogin = async (req: Request, res: Response) => {
     res.status(204).end();
     return;
   }
-  const appId = await getLeastUsedAppId();
-  const spotifyProvider = getSpotifyProvider(appId);
+  const resolvedAppId = appId ?? (await getLeastUsedAppId());
+  const spotifyProvider = getSpotifyProvider(resolvedAppId);
   const { url, state } = await spotifyProvider.getRedirect();
-  const oauthCookie: OAuthCookie = { state, appId };
+  const oauthCookie: OAuthCookie = { state, appId: resolvedAppId };
 
   res.cookie(OAUTH_COOKIE_NAME, oauthCookie, {
     sameSite: "lax",
@@ -152,7 +155,7 @@ const handleSpotifyLogin = async (req: Request, res: Response) => {
 };
 
 // Login through the least used Spotify application.
-router.get("/spotify", handleSpotifyLogin);
+router.get("/spotify", handleSpotifyLogin());
 
 // Must be registered before /spotify/:appId so that "me" is not treated
 // as an application id.
@@ -174,11 +177,18 @@ router.get("/spotify/:appId", async (req, res) => {
   const appIdParam = Number(req.params.appId);
   if (
     Number.isNaN(appIdParam) ||
+    !Number.isInteger(appIdParam) ||
     appIdParam < 0 ||
     appIdParam >= spotifyProviderCount
   ) {
     res.status(404).send({ code: "UNKNOWN_SPOTIFY_APPLICATION" });
     return;
   }
-  await handleSpotifyLogin(req, res);
+  await handleSpotifyLogin(appIdParam)(req, res);
+});
+
+// Public endpoint letting the client know how many Spotify applications
+// are configured, so it can display advanced login links.
+router.get("/spotify-apps", (_, res) => {
+  res.status(200).send({ count: spotifyProviderCount });
 });

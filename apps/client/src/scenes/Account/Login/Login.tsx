@@ -4,6 +4,7 @@ import { Checkbox } from "@mui/material";
 import clsx from "clsx";
 import Text from "../../../components/Text";
 import { selectUser } from "../../../services/redux/modules/user/selector";
+import { api } from "../../../services/apis/api";
 import { getSpotifyLogUrl } from "../../../services/tools";
 import s from "../index.module.css";
 import { LocalStorage, REMEMBER_ME_KEY } from "../../../services/storage";
@@ -15,6 +16,7 @@ export default function Login() {
   const [rememberMe, setRememberMe] = useState(
     LocalStorage.get(REMEMBER_ME_KEY) === "true",
   );
+  const [spotifyAppCount, setSpotifyAppCount] = useState(1);
 
   useEffect(() => {
     if (user) {
@@ -23,6 +25,15 @@ export default function Login() {
       window.location.href = getSpotifyLogUrl();
     }
   }, [navigate, user]);
+
+  // Only fetch the number of Spotify applications when the login page
+  // is actually displayed, so we can show advanced login links.
+  useEffect(() => {
+    if (user) {
+      return;
+    }
+    api.spotifyApps().then(({ data }) => setSpotifyAppCount(data.count));
+  }, [user]);
 
   const handleRememberMeClick = async () => {
     const newRememberMe = !rememberMe;
@@ -47,6 +58,21 @@ export default function Login() {
           Login
         </a>
       </div>
+      {spotifyAppCount > 1 && (
+        <div className={s.advancedLinks}>
+          <Text size="small" className={s.advancedTitle}>
+            Advanced — force a specific Spotify application
+          </Text>
+          {Array.from({ length: spotifyAppCount }, (_, appId) => (
+            <a
+              key={appId}
+              className={s.advancedLink}
+              href={getSpotifyLogUrl(appId)}>
+              Login with app #{appId + 1}
+            </a>
+          ))}
+        </div>
+      )}
       <div>
         <button
           type="button"

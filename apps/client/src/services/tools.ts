@@ -21,7 +21,8 @@ export function getAtLeastImage(images: SpotifyImage[], size: number) {
 export const getApiEndpoint = () =>
   (window as any as { API_ENDPOINT: string }).API_ENDPOINT;
 
-export const getSpotifyLogUrl = () => `${getApiEndpoint()}/oauth/spotify`;
+export const getSpotifyLogUrl = (appId?: number) =>
+  `${getApiEndpoint()}/oauth/spotify${appId != null ? `/${appId}` : ""}`;
 
 export const compact = <T>(arr: (T | undefined)[]): T[] =>
   arr.filter((a) => a != null) as T[];

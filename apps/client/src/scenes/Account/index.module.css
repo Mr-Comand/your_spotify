@@ -31,6 +31,30 @@
   margin-top: 12px;
 }
 
+.advancedLinks {
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+
+.advancedTitle {
+  opacity: 0.7;
+  margin-bottom: 2px;
+}
+
+.advancedLink {
+  text-decoration: none;
+  opacity: 0.8;
+  font-size: 14px;
+}
+
+.advancedLink:hover {
+  opacity: 1;
+  text-decoration: underline;
+}
+
 .rememberMe {
   margin-top: 8px;
   cursor: pointer;
